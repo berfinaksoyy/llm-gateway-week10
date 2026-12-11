@@ -155,63 +155,69 @@ BUGGY_CODE = [
 
 
 def measure() -> None:
+    """10 inputs per task through the router, plus the same 10 easy inputs on the strong
+    model as a measured "always use the strong model" baseline. Writes results/."""
     out = Path(__file__).parent / "results"
     out.mkdir(exist_ok=True)
     rows = []
     for i, (review, expected) in enumerate(REVIEWS, 1):
         r = route("easy", sentiment_prompt(review))
-        label = r["text"].strip().strip(".").lower()
-        rows.append({**r, "n": i, "input": review, "expected": expected,
-                     "correct": expected in label})
+        rows.append({**r, "run": "routed", "n": i, "input": review, "expected": expected,
+                     "correct": expected in r["text"].strip().strip(".").lower()})
     for i, code in enumerate(BUGGY_CODE, 1):
         r = route("hard", bug_prompt(code))
-        rows.append({**r, "n": i, "input": code, "expected": "", "correct": ""})
+        rows.append({**r, "run": "routed", "n": i, "input": code, "expected": "", "correct": ""})
+    print("--- baseline: the 10 easy inputs on the strong model ---")
+    for i, (review, expected) in enumerate(REVIEWS, 1):
+        r = route("easy", sentiment_prompt(review), model_override=HARD_MODEL)
+        rows.append({**r, "run": "baseline-strong", "n": i, "input": review, "expected": expected,
+                     "correct": expected in r["text"].strip().strip(".").lower()})
 
-    fields = ["task", "n", "model", "fell_back", "latency_s", "cost_usd", "prompt_tokens",
+    fields = ["run", "task", "n", "model", "fell_back", "latency_s", "cost_usd", "prompt_tokens",
               "completion_tokens", "expected", "correct", "primary_error", "input", "text"]
     with open(out / "runs.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
 
-    def stats(task):
-        rs = [r for r in rows if r["task"] == task]
-        lat = sorted(r["latency_s"] for r in rs)
-        cost = [r["cost_usd"] for r in rs]
-        return rs, lat, cost
+    def avg(xs):
+        return sum(xs) / len(xs) if xs else 0.0
 
-    lines = ["| Route | Model | Runs | Fallbacks | Avg latency (s) | Min / Max latency (s) "
-             "| Avg cost / request (USD) | Total cost (USD) |",
-             "|---|---|---|---|---|---|---|---|"]
-    for task in ["easy", "hard"]:
-        rs, lat, cost = stats(task)
-        lines.append(f"| {task} | `{ROUTES[task]}` | {len(rs)} | {sum(r['fell_back'] for r in rs)} "
-                     f"| {sum(lat) / len(lat):.2f} | {lat[0]:.2f} / {lat[-1]:.2f} "
-                     f"| {sum(cost) / len(cost):.6f} | {sum(cost):.6f} |")
+    def line(label, model, rs):
+        ok = [r for r in rs if not r["fell_back"]]
+        lat = [r["latency_s"] for r in ok] or [0.0]
+        acc = [r for r in rs if r["correct"] != ""]
+        quality = f"{sum(bool(r['correct']) for r in acc)}/{len(acc)}" if acc else "manual review"
+        return (f"| {label} | `{model}` | {len(rs)} | {len(ok)} | {len(rs) - len(ok)} "
+                f"| {avg(lat):.2f} | {min(lat):.2f} / {max(lat):.2f} "
+                f"| {avg([r['cost_usd'] for r in ok]):.6f} | {sum(r['cost_usd'] for r in rs):.6f} | {quality} |")
 
-    easy_rs, _, _ = stats("easy")
-    hard_rs, _, hard_cost = stats("hard")
-    accuracy = sum(bool(r["correct"]) for r in easy_rs)
-    # What the easy requests WOULD cost on the strong model, from their real token counts.
-    in_price, out_price = litellm.cost_per_token(model=HARD_MODEL, prompt_tokens=1_000_000,
-                                                 completion_tokens=1_000_000)
-    easy_on_strong = [(r["prompt_tokens"] * in_price + r["completion_tokens"] * out_price) / 1_000_000
-                      for r in easy_rs]
-    routed = sum(r["cost_usd"] for r in rows)
-    always_strong = sum(hard_cost) + sum(easy_on_strong)
-    saving = (1 - routed / always_strong) * 100 if always_strong else 0.0
-
+    easy = [r for r in rows if r["run"] == "routed" and r["task"] == "easy"]
+    hard = [r for r in rows if r["run"] == "routed" and r["task"] == "hard"]
+    base = [r for r in rows if r["run"] == "baseline-strong"]
+    lines = [
+        "| Route | Model | Runs | Answered by primary | Fell back | Avg latency (s)* | Min / Max (s)* "
+        "| Avg cost / request (USD)* | Total cost (USD) | Quality |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+        line("easy (routed)", EASY_MODEL, easy),
+        line("hard (routed)", HARD_MODEL, hard),
+        line("easy on strong (baseline)", HARD_MODEL, base),
+        "",
+        "\\* latency and average cost are over requests answered by the primary model only; "
+        "fallback answers are counted separately and cost $0.",
+    ]
+    hard_cost = avg([r["cost_usd"] for r in hard if not r["fell_back"]])
+    base_cost = avg([r["cost_usd"] for r in base if not r["fell_back"]])
+    routed_pair = 0.0 + hard_cost            # one easy (local, $0) + one hard request
+    strong_pair = base_cost + hard_cost      # both on the strong model
+    saving = (1 - routed_pair / strong_pair) * 100 if strong_pair else 0.0
     lines += [
         "",
-        f"- Easy route quality: **{accuracy}/{len(easy_rs)}** sentiment labels correct.",
-        f"- Strong-model price used: ${in_price:.2f} / 1M input tokens, ${out_price:.2f} / 1M output tokens "
-        f"(LiteLLM price table for `{HARD_MODEL}`).",
-        f"- These 20 runs, routed: **${routed:.6f}**.",
-        f"- Same 20 runs if everything used `{HARD_MODEL}` (easy runs estimated from their real token "
-        f"counts): **${always_strong:.6f}**.",
-        f"- Saving from routing: **{saving:.0f}%**.",
-        f"- Per 1,000,000 requests with a 50/50 mix: routed ≈ **${sum(hard_cost) / len(hard_cost) * 500_000:,.2f}**, "
-        f"always strong ≈ **${(sum(hard_cost) / len(hard_cost) + sum(easy_on_strong) / len(easy_on_strong)) * 500_000:,.2f}**.",
+        f"- Cost of one request on `{HARD_MODEL}`: hard task ≈ ${hard_cost:.6f}, easy task ≈ ${base_cost:.6f}.",
+        f"- Per 1,000,000 requests with a 50/50 easy/hard mix: routed ≈ **${routed_pair * 500_000:,.2f}**, "
+        f"always strong ≈ **${strong_pair * 500_000:,.2f}** → saving ≈ **{saving:.1f}%**.",
+        f"- Per 1,000,000 requests with a 90/10 easy/hard mix: routed ≈ **${hard_cost * 100_000:,.2f}**, "
+        f"always strong ≈ **${(base_cost * 900_000 + hard_cost * 100_000):,.2f}**.",
     ]
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n" + "\n".join(lines))

@@ -1,121 +1,109 @@
-task,n,model,fell_back,latency_s,cost_usd,prompt_tokens,completion_tokens,expected,correct,primary_error,input,text
-easy,1,ollama/llama3.1:8b,False,0.6,0.0,32,2,positive,True,,This product totally changed my morning routine!,Positive
-easy,2,ollama/llama3.1:8b,False,0.18,0.0,34,2,negative,True,,Broke after two days and support never answered.,Negative
-easy,3,ollama/llama3.1:8b,False,0.18,0.0,33,2,neutral,True,,It arrived on Tuesday in a brown box.,Neutral
-easy,4,ollama/llama3.1:8b,False,0.18,0.0,35,2,positive,True,,"Absolutely love the battery life, best purchase this year.",Positive
-easy,5,ollama/llama3.1:8b,False,0.17,0.0,35,2,negative,True,,The app keeps crashing every time I open the camera.,Negative
-easy,6,ollama/llama3.1:8b,False,0.17,0.0,34,2,neutral,True,,"It does what the description says, nothing more.",Neutral
-easy,7,ollama/llama3.1:8b,False,0.17,0.0,35,2,positive,False,,"Fantastic customer service, they replaced it the same day.",Fantastic
-easy,8,ollama/llama3.1:8b,False,0.17,0.0,32,2,negative,True,,Way too expensive for such cheap plastic.,Negative
-easy,9,ollama/llama3.1:8b,False,0.22,0.0,32,3,neutral,False,,The manual is printed in three languages.,Positive.
-easy,10,ollama/llama3.1:8b,False,0.24,0.0,38,2,positive,True,,"I was skeptical, but it works great and setup took five minutes.",Positive
-hard,1,gemini/gemini-3.8-flash,False,11.19,0.0034372499999999998,33,910,,,,def avg(xs): return sum(xs) / len(xs)  # crashes on [],"### The Bug
+run,task,n,model,fell_back,latency_s,cost_usd,prompt_tokens,completion_tokens,expected,correct,primary_error,input,text
+routed,easy,1,ollama/llama3.1:8b,False,0.41,0.0,32,2,positive,True,,This product totally changed my morning routine!,Positive
+routed,easy,2,ollama/llama3.1:8b,False,0.18,0.0,34,2,negative,True,,Broke after two days and support never answered.,Negative
+routed,easy,3,ollama/llama3.1:8b,False,0.17,0.0,33,2,neutral,True,,It arrived on Tuesday in a brown box.,Neutral
+routed,easy,4,ollama/llama3.1:8b,False,0.24,0.0,35,3,positive,True,,"Absolutely love the battery life, best purchase this year.",Positive.
+routed,easy,5,ollama/llama3.1:8b,False,0.21,0.0,35,3,negative,True,,The app keeps crashing every time I open the camera.,Negative.
+routed,easy,6,ollama/llama3.1:8b,False,0.17,0.0,34,2,neutral,True,,"It does what the description says, nothing more.",Neutral
+routed,easy,7,ollama/llama3.1:8b,False,0.17,0.0,35,2,positive,False,,"Fantastic customer service, they replaced it the same day.",Excellent
+routed,easy,8,ollama/llama3.1:8b,False,0.22,0.0,32,3,negative,True,,Way too expensive for such cheap plastic.,Negative.
+routed,easy,9,ollama/llama3.1:8b,False,0.17,0.0,32,2,neutral,False,,The manual is printed in three languages.,Positive
+routed,easy,10,ollama/llama3.1:8b,False,0.24,0.0,38,2,positive,True,,"I was skeptical, but it works great and setup took five minutes.",Positive
+routed,hard,1,gemini/gemini-3.8-flash,False,28.41,0.0030547499999999997,33,808,,,,def avg(xs): return sum(xs) / len(xs)  # crashes on [],"### The Bug
 
 The bug is a **`ZeroDivisionError`**. 
 
-When an empty list `[]` is passed into `avg(xs)`:
-1. `len(xs)` evaluates to `0`.
-2. Python attempts to compute `0 / 0`, which raises `ZeroDivisionError: division by zero`.
+When an empty sequence like `[]` is passed to the function:
+1. `sum([])` evaluates to `0`.
+2. `len([])` evaluates to `0`.
+3. The expression attempts `0 / 0`, which raises `ZeroDivisionError: division by zero`.
 
 ---
 
 ### Suggested Fixes
 
-Depending on how you want to handle empty inputs, here are the most common solutions:
+The best fix depends on how you want to handle the empty case:
 
-#### 1. Return `None` (or a default value) when empty
-This is standard if an empty input should simply yield ""no result"":
+#### 1. Return `0` (or `None` / `float('nan')`)
+If you want a safe fallback value instead of raising an error:
 
 ```python
-def avg(xs, default=None):
-    return sum(xs) / len(xs) if xs else default
+def avg(xs):
+    return sum(xs) / len(xs) if xs else 0
 ```
-*Usage:*
-* `avg([])` returns `None`
-* `avg([], default=0.0)` returns `0.0`
+*(You can replace `0` with `None` or `float('nan')` depending on your domain logic).*
 
----
-
-#### 2. Raise a clear `ValueError`
-If an empty input represents invalid data, raising a `ValueError` is clearer and more idiomatic than letting a raw `ZeroDivisionError` bubble up:
+#### 2. Raise a clear `ValueError` (Recommended for strict code)
+This mimics standard Python functions like `max()` or `min()`:
 
 ```python
 def avg(xs):
     if not xs:
-        raise ValueError(""Cannot calculate the average of an empty collection."")
+        raise ValueError(""avg() arg is an empty sequence"")
     return sum(xs) / len(xs)
 ```
 
----
-
-#### 3. Use the Standard Library (`statistics.mean`)
-Python has a built-in function that already handles this (it raises `StatisticsError` on empty inputs):
+#### 3. Use the Standard Library
+Python has a built-in `statistics` module that handles this:
 
 ```python
 from statistics import mean
 
-# mean([1, 2, 3]) -> 2
-# mean([]) -> raises statistics.StatisticsError
+# Raises statistics.StatisticsError if xs is empty
+result = mean(xs)
 ```"
-hard,2,ollama/llama3.1:8b,True,17.9,0.0,34,349,,,ServiceUnavailableError: litellm.ServiceUnavailableError: GeminiException - {,def last(xs): return xs[len(xs)],"### Bug Explanation:
+routed,hard,2,ollama/llama3.1:8b,True,15.78,0.0,34,314,,,ServiceUnavailableError: litellm.ServiceUnavailableError: GeminiException - {,def last(xs): return xs[len(xs)],"### Bug Explanation
 
-The bug in the code is that it attempts to access the last element of a list (`xs`) using `len(xs)` as the index. However, the `len()` function returns the number of elements in the list, not the index of the last element. In Python, list indices start at 0, so the last valid index for a list `xs` of length `n` is `n-1`.
+The bug in this code is that it attempts to access an index in the list `xs` that is equal to its length. This is an invalid operation in Python because lists are 0-indexed, meaning that the last valid index is always one less than the length of the list.
 
-### Fix:
+### Error Message
 
-To fix the bug, you should subtract 1 from the result of `len(xs)`. Here is the corrected code:
+If you try to run this code, you'll get a `IndexError` with a message like this:
+```
+IndexError: list index out of range
+```
+### Fix
+
+To fix this bug, you can simply return the last element of the list using the `[-1]` index, which is a special index in Python that refers to the last element of the list. Here's the corrected code:
 
 ```python
-def last(xs):
-    """"""Return the last element of the list xs.""""""
-    if not xs:  # Handle the case when the list is empty
-        raise ValueError(""List is empty"")
+def last(xs): 
+    """"""Return the last element of the list.""""""
+    if not xs:  # Check if the list is empty
+        raise ValueError(""List is empty"")  # Raise an error if the list is empty
     return xs[-1]
 ```
 
-Or, if you prefer to use `len(xs)`:
+In this corrected version, we first check if the list is empty. If it is, we raise a `ValueError` with a helpful message. Otherwise, we return the last element of the list using the `[-1]` index.
+
+### Example Use Cases
+
+You can use this function like this:
 
 ```python
-def last(xs):
-    """"""Return the last element of the list xs.""""""
-    if not xs:  # Handle the case when the list is empty
-        raise ValueError(""List is empty"")
-    return xs[len(xs) - 1]
-```
-
-### Explanation:
-
-*   The `if not xs` statement checks if the list is empty. If it is, a `ValueError` is raised with a message indicating that the list is empty.
-*   If the list is not empty, `xs[-1]` (or `xs[len(xs) - 1]`) is used to access the last element of the list.
-
-### Example Use Case:
-
-```python
-numbers = [1, 2, 3, 4, 5]
-print(last(numbers))  # Output: 5
+print(last([1, 2, 3, 4, 5]))  # Output: 5
+print(last([]))  # Raises ValueError: List is empty
 ```"
-hard,3,ollama/llama3.1:8b,True,21.1,0.0,42,431,,,ServiceUnavailableError: litellm.ServiceUnavailableError: GeminiException - {,"def add_item(item, items=[]):
+routed,hard,3,gemini/gemini-3.8-flash,False,34.35,0.0032625,35,863,,,,"def add_item(item, items=[]):
     items.append(item)
-    return items","### Bug in the Code
+    return items","### The Bug: Mutable Default Argument
 
-The bug in the given code is related to the concept of mutable default arguments in Python. The `add_item` function has a default argument `items` which is a list. In Python, default arguments are evaluated once at the point of function definition in the defining scope. This means that if you use a mutable default argument and mutate it, you will and have mutated that object for all future calls to the function as well.
+The bug is the use of an empty list (`items=[]`) as a default parameter value. 
 
-### Example to Demonstrate the Issue
+In Python, **default arguments are evaluated only once when the function is defined**, not every time the function is called. Because lists are **mutable** (they can be modified in place), the same list object persists across subsequent function calls.
 
-Here's an example to demonstrate the issue:
-
+#### How it misbehaves:
 ```python
-print(add_item('apple'))  # Output: ['apple']
-print(add_item('banana'))  # Output: ['apple', 'banana']
+print(add_item(""apple""))  # Output: ['apple']
+print(add_item(""banana""))  # Output: ['apple', 'banana']  <-- Expected ['banana']
 ```
+Instead of starting with a fresh, empty list on the second call, Python appends `""banana""` to the existing list that was modified during the first call.
 
-As you can see, the list `items` is shared across function calls. This can lead to unexpected behavior when used in a multi-threaded environment.
+---
 
-### Fix
+### The Fix
 
-To fix this issue, we can use a technique called ""default argument trick"". Instead of defining the default argument as a list, we define it as `None` and then inside the function, we check if `items` is `None` and initialize it with an empty list if it is.
-
-Here's the corrected code:
+The standard Pythonic solution is to use `None` as the default value and initialize a new list inside the function if no argument is passed:
 
 ```python
 def add_item(item, items=None):
@@ -125,44 +113,30 @@ def add_item(item, items=None):
     return items
 ```
 
-### Alternative Solution
-
-Alternatively, we can use a technique called ""nonlocal variable"" to specify that we want to modify the default argument, not create a new local variable. However, this approach is generally discouraged as it can make the code harder to read and understand.
-
-```python
-def add_item(item, items=[]):
-    nonlocal items
-    items.append(item)
-    return items
-```
-
-### Example Usage
-
-Here's an example usage of the corrected `add_item` function:
-
-```python
-print(add_item('apple'))  # Output: ['apple']
-print(add_item('banana'))  # Output: ['apple', 'banana']
-```
-
-In this example, each function call returns a new list, and the lists are not shared across function calls."
-hard,4,gemini/gemini-3.8-flash,False,8.83,0.00253275,42,667,,,,"for i in range(len(names)):
+#### Why this works:
+* `None` is immutable.
+* A new list `[]` is created inside the function's local scope **only** when the function is executed and no `items` argument is provided. 
+* Now, `add_item(""banana"")` will correctly return `['banana']`."
+routed,hard,4,gemini/gemini-3.8-flash,False,10.3,0.0021127499999999996,42,555,,,,"for i in range(len(names)):
     if names[i] == target:
         found = True
 print(found)","### The Bug
 
-The main bug is an **`UnboundLocalError`** (or `NameError`). 
+The main bug is a **`NameError`**. 
 
-If `target` is **not** present in `names`, the condition `names[i] == target` is never met, meaning the variable `found` is never initialized. When Python reaches `print(found)`, it crashes because `found` does not exist.
+If the `target` is not present in `names` (or if `names` is empty), the `if` condition is never met, meaning the variable `found` is never initialized. When the code reaches `print(found)`, Python raises:
+```text
+NameError: name 'found' is not defined
+```
 
-*(Secondary inefficiency: Even if found, the loop keeps running through the rest of the list instead of stopping early).*
+Additionally, even after finding the `target`, the loop unnecessarily continues checking the remaining elements.
 
 ---
 
-### Solutions
+### Suggested Fixes
 
-#### 1. Minimal Fix (Keeping your structure)
-Initialize `found = False` before the loop, and use `break` to stop searching once it is found:
+#### 1. Direct Fix (minimal changes)
+Initialize `found = False` before the loop, and use `break` to stop looping once the target is found:
 
 ```python
 found = False
@@ -177,85 +151,85 @@ print(found)
 
 ---
 
-#### 2. The Idiomatic (Pythonic) Fix (Recommended)
-In Python, you don't need a manual loop for this. You can check for membership directly using the `in` keyword:
+#### 2. Pythonic Fix (Recommended)
+In Python, you don't need a loop or index tracking to check for membership. Use the `in` operator instead:
 
 ```python
 found = target in names
 print(found)
 ```
-This is cleaner, faster, and avoids the need for index lookups or flags."
-hard,5,ollama/llama3.1:8b,True,69.61,0.0,39,200,,,"Timeout: litellm.Timeout: Read timed out. Timeout passed=60.0, time taken=60.002 seconds",def is_even(n): return n % 2 == 1,"### Bug in the Code
-The bug in this code lies in the condition used to check if a number is even. The condition `n % 2 == 1` is incorrect because it checks if the remainder when `n` is divided by 2 is 1, which is true for odd numbers, not even numbers.
 
-### Corrected Code
+This is cleaner, faster, and avoids the bug entirely."
+routed,hard,5,ollama/llama3.1:8b,True,14.67,0.0,39,221,,,ServiceUnavailableError: litellm.ServiceUnavailableError: GeminiException - {,def is_even(n): return n % 2 == 1,"**Bug:**
 
+The bug in this code is in the return statement of the `is_even` function. The function is supposed to return `True` if the input number `n` is even and `False` otherwise. However, the code currently returns `True` if the remainder of `n` divided by 2 is 1, which is the opposite of what we want.
+
+**Fix:**
+
+Here is the corrected code:
 ```python
 def is_even(n):
     """"""Return True if n is even, False otherwise.""""""
     return n % 2 == 0
 ```
+**Explanation:**
 
-### Explanation
-To fix the bug, we simply need to change the condition to `n % 2 == 0`. This will correctly check if the remainder when `n` is divided by 2 is 0, which is true for even numbers.
+To fix the bug, we simply changed the comparison in the return statement from `1` to `0`. Now, the function will return `True` if the remainder of `n` divided by 2 is 0 (i.e., `n` is even), and `False` otherwise.
 
-### Example Use Case
-Here's an example of using the corrected function:
-
+**Example use case:**
 ```python
-print(is_even(10))   # Outputs: True
-print(is_even(11))   # Outputs: False
+print(is_even(4))  # Output: True
+print(is_even(3))  # Output: False
 ```"
-hard,6,ollama/llama3.1:8b,True,11.1,0.0,41,194,,,ServiceUnavailableError: litellm.ServiceUnavailableError: GeminiException - {,"total = 0
+routed,hard,6,ollama/llama3.1:8b,True,17.28,0.0,41,248,,,ServiceUnavailableError: litellm.ServiceUnavailableError: GeminiException - {,"total = 0
 for price in prices:
-    total =+ price","### Bug Explanation:
+    total =+ price","### Bug Explanation
 
-The bug in the given code is in the line `total =+ price`. The intended operator here should be `+=` which is the addition assignment operator, not `=+`. The `=+` operator is not a valid operator in Python and will raise a `SyntaxError`.
+The bug in this code is in the line where the total is updated:
+```python
+total =+ price
+```
+The intention here is likely to add the current price to the total, but the syntax is incorrect. The `+=` operator is used for addition assignment, where the right-hand side (price) is added to the left-hand side (total), and the result is assigned back to the left-hand side.
 
-### Suggested Fix:
+However, in this code, the `=` is a single equals sign, which is an assignment operator. The `+` symbol is being used as an operator before it, which is incorrect in this context.
 
-To fix this bug, replace `=+` with `+=`:
+### Fix
 
+To fix this bug, we need to change the line to use the correct syntax for addition assignment:
+```python
+total += price
+```
+By doing this, we ensure that the current price is added to the total, and the result is assigned back to the total variable.
+
+### Corrected Code
+
+Here's the corrected code:
 ```python
 total = 0
 for price in prices:
     total += price
 ```
-
-This will correctly add each `price` to the `total` variable.
-
-### Example Use Case:
-
-Here's an example use case for this code:
-
-```python
-prices = [10.99, 5.49, 7.99, 2.99]
-total = 0
-for price in prices:
-    total += price
-print(total)
-```
-
-This will output the total cost of the items in the `prices` list."
-hard,7,gemini/gemini-3.8-flash,False,11.44,0.00381375,35,1010,,,,"def read_config(path):
+This code should now correctly calculate the total by adding each price in the `prices` list to the `total` variable."
+routed,hard,7,gemini/gemini-3.8-flash,False,17.82,0.0029625,35,783,,,,"def read_config(path):
     f = open(path)
     return f.read()","### The Bug
 
-The bug in this code is a **resource leak**: the file is opened using `open(path)`, but it is **never explicitly closed**. 
+The primary issue is an **unclosed file (resource leak)**. 
 
-While Python's garbage collector will *eventually* close the file when the object is destroyed, relying on this is bad practice because:
-1. **Unreleased File Descriptors:** Operating systems have a limit on how many files a program can keep open at once. If this function is called frequently in a loop, it could exhaust the available file descriptors and crash the program.
-2. **Exception Handling:** If an error occurs during `f.read()` (e.g., an encoding error or memory issue), the file remains open indefinitely.
-3. **Implementation Dependent:** Other Python implementations (like PyPy or Jython) do not rely on reference counting and will not close the file immediately like standard CPython does.
+When you open a file with `open(path)`, the operating system allocates a file descriptor for it. Because `f.close()` is never called:
+1. **Resource Exhaustion:** If this function is called frequently, you may run out of available file descriptors, causing your program to crash.
+2. **File Locking (Windows):** On Windows, an unclosed file may remain locked, preventing other processes (or your own code) from modifying or deleting it.
+3. **Unhandled Exceptions:** Even if you were to add `f.close()` after `return`, it wouldn't run. Furthermore, if `f.read()` raises an error (e.g., a decoding error), a manual `f.close()` placed afterwards would be skipped entirely.
 
 ---
 
 ### The Fix
 
-The idiomatic Python fix is to use a **`with` statement** (a context manager). This guarantees that the file is closed immediately when the block finishes executing, even if an error is raised.
+The standard and idiomatic Python solution is to use a **`with` statement (context manager)**. This guarantees that the file is closed automatically as soon as execution leaves the block, even if an exception occurs.
 
-It is also best practice to explicitly specify the **file mode** (`'r'`) and the **encoding** (usually `'utf-8'` for config files):
+It is also best practice to specify the text `encoding` (usually `'utf-8'`) to prevent platform-dependent decoding bugs.
 
+#### Standard Fix:
 ```python
 def read_config(path):
     with open(path, ""r"", encoding=""utf-8"") as f:
@@ -264,9 +238,9 @@ def read_config(path):
 
 ---
 
-### Alternative Modern Approach (`pathlib`)
+### Modern Alternative (using `pathlib`)
 
-If you are using Python 3.5+, you can use the built-in `pathlib` module, which handles opening and closing the file for you in a single line:
+If you are using Python 3.5+, you can use `pathlib.Path`, which handles opening and closing the file for you in a single, clean line:
 
 ```python
 from pathlib import Path
@@ -275,100 +249,141 @@ from pathlib import Path
 def read_config(path):
     return Path(path).read_text(encoding=""utf-8"")
 ```"
-hard,8,ollama/llama3.1:8b,True,20.09,0.0,39,391,,,ServiceUnavailableError: litellm.ServiceUnavailableError: GeminiException - {,"def factorial(n):
-    return n * factorial(n - 1)","**Bug Explanation**
+routed,hard,8,ollama/llama3.1:8b,True,26.07,0.0,39,469,,,ServiceUnavailableError: litellm.ServiceUnavailableError: GeminiException - {,"def factorial(n):
+    return n * factorial(n - 1)","## Bug Explanation
 
-The code attempts to calculate the factorial of a given number `n` using recursion. However, it has a critical bug. The `factorial` function calls itself with the same argument `n`, which leads to infinite recursion. This causes the function to call itself indefinitely until the maximum recursion depth is reached, resulting in a `RecursionError`.
+The given code is attempting to calculate the factorial of a given number `n`. However, it's not correctly implemented as it's missing a base case for the recursion. In a recursive function, a base case is essential to prevent infinite recursion and stack overflow errors. 
 
-**Fix**
+The current function calls itself with the argument `n - 1` until `n` is 1, at which point the function will throw a `RecursionError` because it will not terminate. 
 
-To fix this bug, we need to modify the function to correctly calculate the factorial. We can do this by adding a base case to the recursion, which stops the function from calling itself when `n` reaches 1. Here's the corrected code:
+## Fixed Code
+
+To fix this bug, we need to add a base case to the function. The factorial of 0 or 1 is 1, so we'll return 1 when `n` is 1 or less.
+
 ```python
 def factorial(n):
-    """"""
-    Calculate the factorial of a given number n.
-
-    Args:
-        n (int): The number to calculate the factorial of.
-
-    Returns:
-        int: The factorial of n.
-
-    Raises:
-        ValueError: If n is less than 0.
-    """"""
-    if n < 0:
-        raise ValueError(""Factorial is not defined for negative numbers"")
-    elif n == 0 or n == 1:
-        # Base case: factorial of 0 or 1 is 1
+    """"""Calculate the factorial of a given number n.""""""
+    
+    # Base case: if n is 0 or 1, return 1
+    if n <= 1:
         return 1
+    # Recursive case: return n times the factorial of n-1
     else:
-        # Recursive case: n! = n * (n-1)!
         return n * factorial(n - 1)
 ```
-**Example Use Cases**
 
-Here are some example use cases to demonstrate the corrected code:
+However, it's worth noting that this function will still throw a `RecursionError` if `n` is a negative number, because the recursive calls will go into negative numbers forever.
+
+## Improved Code
+
+To make the function more robust, we can add a check for negative numbers and handle them accordingly. We can also add some error handling for non-integer inputs.
+
 ```python
-print(factorial(5))  # Output: 120
-print(factorial(3))  # Output: 6
-print(factorial(0))  # Output: 1
-try:
-    print(factorial(-1))  # Raises ValueError
-except ValueError as e:
-    print(e)  # Output: Factorial is not defined for negative numbers
+def factorial(n):
+    """"""Calculate the factorial of a given number n.""""""
+    
+    # Check if n is an integer
+    if not isinstance(n, int):
+        raise ValueError(""Input must be an integer."")
+    
+    # Base case: if n is 0 or 1, return 1
+    if n < 0:
+        raise ValueError(""Factorial is not defined for negative numbers."")
+    elif n <= 1:
+        return 1
+    # Recursive case: return n times the factorial of n-1
+    else:
+        return n * factorial(n - 1)
 ```
-Note that I've added docstrings and input validation to make the code more robust and user-friendly."
-hard,9,ollama/llama3.1:8b,True,70.79,0.0,40,222,,,"Timeout: litellm.Timeout: Read timed out. Timeout passed=60.0, time taken=60.163 seconds","if user.role == 'admin' or 'owner':
-    grant_access()","### Bug Explanation:
 
-The bug in this code is that the logical operator `or` is being used incorrectly. In Python, `or` is a short-circuit operator, meaning it will evaluate the first condition as a boolean value and then use its truthiness to decide whether to evaluate the second condition or not. However, in this case, the second condition `'owner'` is being evaluated as a string, which is always truthy (because it's not an empty string), so the condition will always be `True` regardless of the value of `user.role`.
+This improved version of the function will raise a `ValueError` if `n` is a negative number or a non-integer. It will return the correct result for non-negative integer inputs."
+routed,hard,9,ollama/llama3.1:8b,True,23.43,0.0,40,406,,,ServiceUnavailableError: litellm.ServiceUnavailableError: GeminiException - {,"if user.role == 'admin' or 'owner':
+    grant_access()","### Bug Explanation
 
-### Fix:
+The bug in this code is in the `or` condition. In Python, `or` is a logical operator that requires both sides to be a condition (i.e., a boolean expression that evaluates to True or False). However, in this case, `'owner'` is a string, not a condition.
 
-To fix this bug, we need to use parentheses to group the conditions correctly. Here's the corrected code:
+When Python evaluates `user.role == 'admin' or 'owner'`, it first checks if `user.role == 'admin'` is True. If it is, the `or` condition is not evaluated further, and the code inside the `if` statement is executed. However, if `user.role == 'admin'` is False, the code inside the `if` statement is not executed, but the `'owner'` string is still evaluated, which always returns `True` because in a boolean context, an empty string is considered `False`, but a non-empty string is considered `True`.
+
+As a result, the code inside the `if` statement is executed not only when `user.role == 'admin'`, but also when `user.role` is any other string (i.e., when it is not `'admin'` but not an empty string).
+
+### Fix
+
+To fix the bug, you should use the `in` operator to check if `'admin'` or `'owner'` is in the `user.role` string. Here's the corrected code:
 
 ```python
-if user.role == 'admin' or user.role == 'owner':
+if 'admin' in user.role or 'owner' in user.role:
     grant_access()
 ```
 
-Alternatively, you could use a more Pythonic way of expressing this condition using `in`:
+Alternatively, you could use the `in` operator in a more concise way:
 
 ```python
-if user.role in ['admin', 'owner']:
+if 'admin' in user.role or user.role == 'owner':
     grant_access()
 ```
 
-This way, the condition is clearly readable and avoids the possibility of typos in the role names."
-hard,10,ollama/llama3.1:8b,True,16.35,0.0,45,302,,,ServiceUnavailableError: litellm.ServiceUnavailableError: GeminiException - {,"query = ""SELECT * FROM users WHERE name = '"" + name + ""'""
-cursor.execute(query)","**SQL Injection Vulnerability**
+Or, if you want to make the code more readable and avoid repeating the `in` operator, you could use a list or a set:
 
-The bug in this code is a SQL injection vulnerability. The `name` variable is concatenated directly into the SQL query, allowing an attacker to inject malicious SQL code. If the `name` variable is not properly sanitized, an attacker could execute arbitrary SQL queries, potentially leading to data breaches or unauthorized database modifications.
+```python
+roles_with_access = ['admin', 'owner']
+if user.role in roles_with_access:
+    grant_access()
+```"
+routed,hard,10,gemini/gemini-3.8-flash,False,18.69,0.004848750000000001,35,1286,,,,"query = ""SELECT * FROM users WHERE name = '"" + name + ""'""
+cursor.execute(query)","### The Bug: **SQL Injection Vulnerability**
 
-**Example Malicious Input**
+The code uses **string concatenation** (`+`) to insert user input (`name`) directly into the SQL query string. This creates a severe security vulnerability known as **SQL Injection (SQLi)**, as well as potential syntax bugs.
 
-If an attacker inputs a name like `' OR 1=1 --`, the query would become:
-```sql
-SELECT * FROM users WHERE name = '' OR 1=1 --'
+#### Why this is dangerous:
+1. **Security Risk (SQL Injection):** If an attacker inputs something like:
+   ```text
+   ' OR '1'='1
+   ```
+   The resulting query becomes:
+   ```sql
+   SELECT * FROM users WHERE name = '' OR '1'='1'
+   ```
+   This condition is always true, returning all users from the database. A malicious user could also use this to delete data, bypass authentication, or extract sensitive information using stacked queries.
+
+2. **Functional Bug (Syntax Errors):** If a legitimate user has a name with an apostrophe (e.g., `O'Connor`), the query becomes:
+   ```sql
+   SELECT * FROM users WHERE name = 'O'Connor'
+   ```
+   The unescaped single quote breaks the SQL string, causing the database to throw a syntax error.
+
+---
+
+### The Fix: **Use Parameterized Queries (Prepared Statements)**
+
+Instead of constructing SQL strings manually, pass the variables as separate parameters to `cursor.execute()`. The database driver will automatically escape and handle them safely.
+
+#### Depending on your database library:
+
+**1. For SQLite (`sqlite3`) or standard ODBC (uses `?` placeholder):**
+```python
+query = ""SELECT * FROM users WHERE name = ?""
+# Note: The parameters must be passed as a tuple or list
+cursor.execute(query, (name,))
 ```
-This query would return all rows in the `users` table, regardless of the actual `name` column value.
 
-**Fix**
-
-To prevent SQL injection, use a parameterized query instead:
+**2. For PostgreSQL (`psycopg2`) or MySQL (`mysql-connector`) (uses `%s` placeholder):**
 ```python
 query = ""SELECT * FROM users WHERE name = %s""
 cursor.execute(query, (name,))
 ```
-By using a parameterized query, the database driver will properly escape the `name` variable, preventing any malicious SQL code from being injected.
+*(Note: Do not confuse `%s` here with Python's `%` string formatting operator—pass it as a second argument to `execute`.)*
 
-**Best Practice**
+---
 
-Always use parameterized queries to prevent SQL injection. Never concatenate user input directly into SQL queries.
-
-**Additional Advice**
-
-* Use a database driver that supports parameterized queries, such as `sqlite3` or `psycopg2`.
-* Ensure that the `name` variable is properly sanitized and validated before passing it to the query.
-* Consider using an ORM (Object-Relational Mapping) library, which can help prevent SQL injection and other database-related issues."
+### Why the fix works:
+When using parameterized queries, the database engine compiles the SQL query structure *first*, and only then treats the parameters strictly as **data**, not as executable SQL code. Even if a user enters `' OR '1'='1`, the database looks literally for a user whose name is the string `""' OR '1'='1""`."
+baseline-strong,easy,1,ollama/llama3.1:8b,True,0.39,0.0,32,2,positive,True,RateLimitError: litellm.RateLimitError: litellm.RateLimitError: geminiException - {,This product totally changed my morning routine!,Positive
+baseline-strong,easy,2,ollama/llama3.1:8b,True,0.34,0.0,34,2,negative,True,RateLimitError: litellm.RateLimitError: litellm.RateLimitError: geminiException - {,Broke after two days and support never answered.,Negative
+baseline-strong,easy,3,ollama/llama3.1:8b,True,0.35,0.0,33,2,neutral,True,RateLimitError: litellm.RateLimitError: litellm.RateLimitError: geminiException - {,It arrived on Tuesday in a brown box.,Neutral
+baseline-strong,easy,4,ollama/llama3.1:8b,True,0.32,0.0,35,2,positive,True,RateLimitError: litellm.RateLimitError: litellm.RateLimitError: geminiException - {,"Absolutely love the battery life, best purchase this year.",Positive
+baseline-strong,easy,5,ollama/llama3.1:8b,True,0.31,0.0,35,2,negative,True,RateLimitError: litellm.RateLimitError: litellm.RateLimitError: geminiException - {,The app keeps crashing every time I open the camera.,Negative
+baseline-strong,easy,6,ollama/llama3.1:8b,True,0.4,0.0,34,2,neutral,True,RateLimitError: litellm.RateLimitError: litellm.RateLimitError: geminiException - {,"It does what the description says, nothing more.",Neutral
+baseline-strong,easy,7,ollama/llama3.1:8b,True,0.33,0.0,35,2,positive,True,RateLimitError: litellm.RateLimitError: litellm.RateLimitError: geminiException - {,"Fantastic customer service, they replaced it the same day.",Positive
+baseline-strong,easy,8,ollama/llama3.1:8b,True,0.31,0.0,32,2,negative,True,RateLimitError: litellm.RateLimitError: litellm.RateLimitError: geminiException - {,Way too expensive for such cheap plastic.,Negative
+baseline-strong,easy,9,ollama/llama3.1:8b,True,0.4,0.0,32,2,neutral,False,RateLimitError: litellm.RateLimitError: litellm.RateLimitError: geminiException - {,The manual is printed in three languages.,Positive
+baseline-strong,easy,10,ollama/llama3.1:8b,True,0.4,0.0,38,2,positive,True,RateLimitError: litellm.RateLimitError: litellm.RateLimitError: geminiException - {,"I was skeptical, but it works great and setup took five minutes.",Positive
