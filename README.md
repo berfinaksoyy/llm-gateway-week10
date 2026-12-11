@@ -1,22 +1,28 @@
-# Starter — LLM Gateway & Routing
+# LLM Gateway & Routing (Week 10)
 
-A skeleton with two LLM tasks (easy: sentiment, hard: bug-explanation) routed through one
-`call_model` choke point via **LiteLLM**. You fill in the routing and fallback.
+Two LLM tasks go through one gateway function (`call_model` in `gateway_app.py`) using LiteLLM:
+
+| Task | Route | Model |
+|---|---|---|
+| Sentiment (easy) | `EASY_MODEL` | `ollama/llama3.1:8b` (local, $0) |
+| Bug explanation (hard) | `HARD_MODEL` | `gemini/gemini-3.8-flash` (hosted) |
+| Any primary error or timeout | `FALLBACK_MODEL` | `ollama/llama3.1:8b` |
 
 ## Setup
-```bash
-pip install -r requirements.txt
-# set the keys your providers need, e.g.:
-export OPENAI_API_KEY=...
-python gateway_app.py
-```
-Tip: point `EASY_MODEL` at a local **Ollama** model (`ollama/llama3.1:8b`) to keep the
-easy task's cost at $0.
+1. Install [Ollama](https://ollama.com) and run `ollama pull llama3.1:8b`.
+2. Create a virtual environment and install the dependencies:
 
-## Your job (in `gateway_app.py`)
-- `route()` — send the easy task to `EASY_MODEL`, the hard task to `HARD_MODEL`.
-- `call_model()` — fall back to `FALLBACK_MODEL` on error/timeout (guard against loops).
-- Measure latency + cost across 10 inputs per task and recommend a routing policy.
+       python3 -m venv .venv && source .venv/bin/activate
+       pip install -r requirements.txt
 
-## Files
-- `gateway_app.py` — the skeleton (two tasks + routing TODOs)
+3. Create a `.env` file (it is in `.gitignore` and is never committed):
+
+       GEMINI_API_KEY=your-key-here
+
+## Run
+- `python gateway_app.py`: one example per task
+- `python gateway_app.py --fallback-demo`: simulated outage, forced timeout and loop guard (writes `results/fallback-demo.md`)
+- `python gateway_app.py --measure`: 10 inputs per task plus a strong-model baseline (writes `results/runs.csv` and `results/summary.md`)
+- `python analyze.py`: combines both runs (writes `results/final-summary.md`)
+
+Optional environment variables: `EASY_MODEL`, `HARD_MODEL`, `FALLBACK_MODEL`, `LLM_TIMEOUT` (default 60 s).
